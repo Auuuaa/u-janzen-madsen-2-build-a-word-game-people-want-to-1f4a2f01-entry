@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chainsmith — every word starts where the last one ended</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14161f; color: #f2f4f8;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { height: 100%; display: flex; flex-direction: column; max-width: 1240px; margin: 0 auto; padding: 12px 20px 16px; }
+  header { display: flex; align-items: center; gap: 18px; padding-bottom: 10px; border-bottom: 2px solid #2e3448; }
+  header h1 { margin: 0; font-size: 30px; letter-spacing: 2px; color: #f2c94c; }
+  header h1 small { display: block; font-size: 12px; letter-spacing: 1px; color: #9aa3b5; font-weight: 400; }
+  .stat { text-align: center; min-width: 74px; }
+  .stat .label { font-size: 11px; letter-spacing: 2px; color: #9aa3b5; text-transform: uppercase; }
+  .stat .value { font-size: 26px; font-weight: 700; line-height: 1.1; }
+  #clock.urgent { color: #e5534b; }
+  #timebarWrap { flex: 1; height: 10px; background: #262c3f; border-radius: 5px; overflow: hidden; }
+  #timebar { height: 100%; width: 100%; background: #57c785; border-radius: 5px; transition: width .3s linear; }
+  main { flex: 1; display: flex; gap: 24px; padding-top: 16px; min-height: 0; }
+  #boardWrap { flex: 0 0 520px; display: flex; flex-direction: column; }
+  #chainHint { font-size: 17px; font-weight: 600; color: #7cc7ff; margin: 0 0 10px; min-height: 24px; }
+  #chainHint.hot-text { color: #f2c94c; }
+  #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; flex: 1; }
+  .tile { position: relative; font-size: 44px; font-weight: 800; color: #f2f4f8; background: #262c3f;
+    border: 3px solid #3a415c; border-radius: 14px; cursor: pointer; padding: 0; }
+  .tile:hover { border-color: #7cc7ff; }
+  .tile:focus-visible { outline: 3px solid #f2c94c; outline-offset: 2px; }
+  .tile.hot { background: #3a2f14; border-color: #c9a227; color: #f2c94c; }
+  .tile.selected { background: #2f6f4f; border-color: #57c785; transform: scale(.96); }
+  .tile .order { position: absolute; top: 4px; right: 8px; font-size: 13px; color: #bff0d4; font-weight: 700; }
+  #side { flex: 1; background: #1e2230; border: 2px solid #2e3448; border-radius: 16px; padding: 16px 18px;
+    display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  #currentWord { font-size: 34px; font-weight: 800; letter-spacing: 4px; text-align: center; min-height: 46px; color: #f2c94c; }
+  #currentWord.empty { color: #3a415c; letter-spacing: 2px; font-size: 22px; line-height: 46px; }
+  .message { font-size: 15px; line-height: 1.45; min-height: 44px; margin: 0; text-align: center; color: #9aa3b5; }
+  .message.good { color: #57c785; }
+  .message.bad { color: #e5534b; }
+  .btnRow { display: flex; gap: 8px; }
+  button.action { flex: 1; padding: 11px 6px; font-size: 15px; font-weight: 700; border-radius: 10px; cursor: pointer;
+    border: 2px solid #3a415c; background: #262c3f; color: #f2f4f8; }
+  button.action:hover:not(:disabled) { border-color: #7cc7ff; }
+  button.action:disabled { opacity: .4; cursor: default; }
+  button.action.primary { background: #f2c94c; border-color: #f2c94c; color: #14161f; font-size: 17px; }
+  button.action.primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .chainBox { border-top: 2px solid #2e3448; padding-top: 10px; }
+  .chainBox h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #9aa3b5; }
+  .chainBox h2 span { color: #f2c94c; }
+  #chainList { font-size: 16px; line-height: 1.6; color: #f2f4f8; word-break: break-word; }
+  .stats { display: flex; gap: 18px; font-size: 14px; color: #9aa3b5; margin-top: auto; }
+  .stats b { color: #f2f4f8; font-size: 17px; }
+  .hint { font-size: 13px; color: #9aa3b5; text-align: center; line-height: 1.5; }
+  .overlay { position: fixed; inset: 0; background: rgba(10, 12, 18, .86); display: flex; align-items: center;
+    justify-content: center; z-index: 10; }
+  .overlay.hidden { display: none; }
+  .card { background: #1e2230; border: 2px solid #2e3448; border-radius: 20px; padding: 22px 32px; max-width: 640px;
+    width: 92%; text-align: center; max-height: 92vh; overflow: auto; }
+  .card h2 { margin: 0 0 4px; font-size: 40px; color: #f2c94c; letter-spacing: 2px; }
+  .card h3 { margin: 0 0 14px; font-size: 17px; color: #9aa3b5; font-weight: 400; }
+  .card p { font-size: 16px; line-height: 1.55; text-align: left; margin: 10px 0; }
+  .card p b { color: #f2c94c; }
+  .card .rules { text-align: left; font-size: 16px; line-height: 1.7; margin: 12px 0; padding-left: 22px; }
+  .card .rules li { margin-bottom: 6px; }
+  .card .rules li b { color: #7cc7ff; }
+  .big { font-size: 64px; font-weight: 800; color: #f2c94c; line-height: 1; margin: 6px 0; }
+  .finalStats { display: flex; gap: 26px; justify-content: center; margin: 14px 0; }
+  .finalStats .stat .value { font-size: 30px; }
+  .card button.action { min-width: 220px; margin-top: 10px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>CHAINSMITH<small>every word starts where the last one ended</small></h1>
+    <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="stat"><div class="label">Best</div><div class="value" id="best">0</div></div>
+    <div class="stat"><div class="label">Level</div><div class="value" id="level">1</div></div>
+    <div class="stat"><div class="label">Chain</div><div class="value" id="mult">x1</div></div>
+    <div class="stat"><div class="label">Time</div><div class="value" id="clock">1:30</div></div>
+    <div id="timebarWrap"><div id="timebar"></div></div>
+  </header>
+  <main>
+    <div id="boardWrap">
+      <p id="chainHint">Any word starts the chain</p>
+      <div id="board" role="group" aria-label="Letter board"></div>
+      <p class="hint" style="margin:12px 0 0">Level goal: <span id="levelDots">○○○○</span> — chain 4 words to level up (+12s, fresh board)</p>
+    </div>
+    <div id="side">
+      <div id="currentWord" class="empty">tap letters to spell</div>
+      <p class="message info" id="message">Find any word to start the chain!</p>
+      <div class="btnRow">
+        <button class="action primary" id="btnSubmit" type="button">Submit ↵</button>
+        <button class="action" id="btnClear" type="button">Clear</button>
+      </div>
+      <div class="btnRow">
+        <button class="action" id="btnShuffle" type="button">Shuffle (3)</button>
+        <button class="action" id="btnBreak" type="button">Break chain</button>
+        <button class="action" id="btnPause" type="button">Pause (P)</button>
+      </div>
+      <div class="chainBox">
+        <h2>Your chain <span id="chainLetter">—</span></h2>
+        <div id="chainList">No words yet — find one to light the chain.</div>
+      </div>
+      <div class="stats">
+        <span>Words found <b id="wordsFound">0</b></span>
+        <span>Longest chain <b id="bestChain">0</b></span>
+      </div>
+      <p class="hint">Mouse: click or drag across tiles &nbsp;·&nbsp; Keyboard: arrows + Space, Enter to submit, Esc to clear<br>
+      <button class="action" id="btnHow" type="button" style="margin-top:8px">How to play</button></p>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="screenTitle">
+  <div class="card">
+    <h2>CHAINSMITH</h2>
+    <h3>The word game where every word starts where the last one ended.</h3>
+    <ul class="rules">
+      <li><b>Spell words</b> on the 4×4 board — tap adjacent tiles (up, down, sideways or diagonal), 3 letters or more.</li>
+      <li><b>The twist:</b> each new word must start with the <b>last letter</b> of the word before it. CAT → TIGER → RAIN → NEST… A word can't be used twice in one chain.</li>
+      <li><b>Chain to multiply:</b> every link raises your score multiplier, up to ×5. Rare letters pay more.</li>
+      <li><b>No dead ends:</b> if the board holds no word starting with the letter you owe, the chain <b>sparks</b> — any word starts the next link, and the multiplier stays.</li>
+      <li><b>Level up:</b> chain 4 words for +12 seconds and a fresh board. Stuck? Shuffle (3 per game) or break the chain.</li>
+      <li><b>90 seconds.</b> How long can you keep the chain alive?</li>
+    </ul>
+    <button class="action primary" id="btnStart" type="button">Start playing — Space</button>
+    <p class="hint">Mouse: click or drag · Keyboard: arrows + Space to pick tiles, Enter to submit, Esc to clear, P to pause</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="screenPaused">
+  <div class="card">
+    <h2>PAUSED</h2>
+    <h3>Your chain is waiting — the clock is stopped.</h3>
+    <button class="action primary" id="btnResume" type="button">Resume — P</button><br>
+    <button class="action" id="btnQuit" type="button">Quit to title</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="screenOver">
+  <div class="card">
+    <h2 id="overTitle">Time up!</h2>
+    <h3>Your chain ran out of time.</h3>
+    <div class="big" id="finalScore">0</div>
+    <div class="finalStats">
+      <div class="stat"><div class="label">Best</div><div class="value" id="finalBest">0</div></div>
+      <div class="stat"><div class="label">Words</div><div class="value" id="finalWords">0</div></div>
+      <div class="stat"><div class="label">Longest chain</div><div class="value" id="finalChain">0</div></div>
+    </div>
+    <p id="finalList" style="text-align:center"></p>
+    <button class="action primary" id="btnAgain" type="button">Play again — Space</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="screenHow">
+  <div class="card">
+    <h2>HOW TO PLAY</h2>
+    <h3>Chain words. Keep the chain alive. Beat the clock.</h3>
+    <p><b>The board:</b> 16 letter tiles. Tap tiles that touch each other — including diagonally — to spell a word of 3 or more letters. You cannot reuse a tile inside one word.</p>
+    <p><b>The chain:</b> your first word can start with any letter. After that, every word must begin with the last letter of the previous word. Gold tiles show the letter you need. Each chained word raises your multiplier: ×1, ×2, ×3, ×4, ×5. If the board holds no word starting with the letter you owe, the chain <b>sparks</b> — any word may start the next link, and your multiplier stays.</p>
+    <p><b>Scoring:</b> each letter is worth its Scrabble-style value (Q and Z pay 10, E and A pay 1), plus a bonus for long words, all times the chain multiplier.</p>
+    <p><b>Levels:</b> chain 4 words to finish a level: +12 seconds and a brand-new board. The chain restarts, but your score carries over.</p>
+    <p><b>Escape hatches:</b> Shuffle redeals the board (3 per game) — the letter you owe stays the same. Break chain drops the multiplier to ×1 so any word can start a fresh chain.</p>
+    <p><b>Controls:</b> mouse — click or drag across tiles, Submit button or Enter to play a word. Keyboard — arrow keys move, Space picks a tile, Backspace removes the last letter, Enter submits, Esc clears, P pauses.</p>
+    <button class="action primary" id="btnHowClose" type="button">Got it</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
